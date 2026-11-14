@@ -1,0 +1,468 @@
+/* Общие настройки страницы и стандартных элементов. */
+:root {
+   font-family: Arial, sans-serif;
+   font-size: 14px;
+   color: #222;
+   background: #fff;
+}
+
+* {
+   box-sizing: border-box;
+}
+
+body {
+   margin: 0;
+   min-width: 740px;
+}
+
+button,
+input,
+textarea,
+select {
+   font: inherit;
+   color: inherit;
+   border: 1px solid #bbb;
+   border-radius: 0;
+}
+
+button {
+   padding: 8px 12px;
+   background: #eee;
+   cursor: pointer;
+}
+
+button:hover {
+   background: #ddd;
+}
+
+button:disabled {
+   opacity: 0.45;
+   cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible {
+   outline: 2px solid #777;
+   outline-offset: 2px;
+}
+
+textarea:focus-visible,
+select:focus-visible {
+   outline: 2px solid #777;
+   outline-offset: 2px;
+}
+
+.element-item svg {
+   width: 20px;
+   height: 16px;
+   flex: none;
+   fill: none;
+   stroke: #888;
+}
+
+.property-field select,
+.property-field textarea {
+   width: 100%;
+   padding: 6px 8px;
+   background: white;
+}
+
+.property-field textarea {
+   resize: vertical;
+   font-family: Consolas, monospace;
+}
+
+h2 {
+   margin: 0;
+   font-size: 12px;
+   font-weight: 600;
+}
+
+/* Верхние команды и три колонки редактора. */
+.toolbar {
+   height: 60px;
+   padding: 0 16px;
+   display: flex;
+   align-items: center;
+   gap: 8px;
+   border-bottom: 1px solid #bbb;
+}
+
+.board-settings {
+   margin-left: auto;
+}
+
+.editor {
+   display: grid;
+   grid-template-columns: 200px minmax(300px, 1fr) 248px;
+   margin: 12px;
+   height: calc(100dvh - 84px);
+   min-height: 480px;
+   border: 1px solid #bbb;
+}
+
+/* Список деталей слева. */
+.element-list {
+   padding: 16px 12px;
+   border-right: 1px solid #bbb;
+   overflow: auto;
+}
+
+.element-list h2 {
+   display: flex;
+   justify-content: space-between;
+   margin-bottom: 14px;
+}
+
+.element-list h2 span {
+   font-weight: 400;
+   color: #666;
+}
+
+.add-element {
+   width: 100%;
+   text-align: left;
+   margin-bottom: 14px;
+}
+
+.elements {
+   display: flex;
+   flex-direction: column;
+   gap: 4px;
+}
+
+.element-item {
+   display: flex;
+   gap: 10px;
+   align-items: center;
+   width: 100%;
+   text-align: left;
+   padding: 11px 8px;
+   border-color: transparent;
+}
+
+.element-item.active {
+   background: #ddd;
+   border-color: #999;
+}
+
+.element-item i {
+   width: 20px;
+   height: 15px;
+   border: 1px solid #888;
+   flex: none;
+}
+
+.element-item span {
+   overflow-wrap: anywhere;
+   min-width: 0;
+}
+
+.element-item small {
+   display: block;
+   font-size: 10px;
+   color: #666;
+   margin-top: 5px;
+}
+
+/* Рабочее поле и управление масштабом. */
+.workspace {
+   display: flex;
+   flex-direction: column;
+   min-height: 0;
+   min-width: 0;
+   background: #eee;
+}
+
+.canvas-toolbar {
+   display: flex;
+   justify-content: flex-end;
+   align-items: center;
+   gap: 6px;
+   height: 47px;
+   flex: none;
+   padding: 0 14px;
+   border-bottom: 1px solid #bbb;
+   background: #f3f3f3;
+}
+
+.canvas-toolbar button {
+   padding: 5px 9px;
+   font-size: 12px;
+}
+
+.canvas-area {
+   touch-action: none;
+   user-select: none;
+   flex: 1;
+   min-height: 0;
+   min-width: 0;
+   overflow: auto;
+}
+
+/* Поля выбранной детали справа. */
+.properties {
+   padding: 16px;
+   border-left: 1px solid #bbb;
+   overflow: auto;
+}
+
+.properties h2 {
+   margin-bottom: 18px;
+}
+
+.property-fields {
+   margin: 0;
+   padding: 0;
+   border: 0;
+   min-width: 0;
+   display: grid;
+   gap: 14px;
+}
+
+.property-field {
+   display: block;
+   min-width: 0;
+}
+
+.property-field > span {
+   display: block;
+   color: #666;
+   font-size: 11px;
+   margin-bottom: 6px;
+}
+
+.property-field input {
+   width: 100%;
+   min-width: 0;
+   height: 34px;
+   padding: 6px 8px;
+   background: white;
+   font-size: 13px;
+}
+
+.property-field input[aria-invalid='true'] {
+   border-color: #a33;
+}
+
+.pair {
+   display: grid;
+   grid-template-columns: 1fr 1fr;
+   gap: 10px;
+}
+
+.rotation-buttons {
+   display: flex;
+   gap: 6px;
+}
+
+.rotation-buttons button {
+   padding: 5px 8px;
+   font-size: 11px;
+}
+
+.delete-element {
+   width: 100%;
+   margin-top: 18px;
+   color: #a33;
+   background: white;
+}
+
+.error {
+   display: block;
+   margin: 8px 0 0;
+   font-size: 12px;
+   color: #a33;
+   line-height: 1.5;
+}
+
+.empty {
+   color: #666;
+   font-size: 12px;
+}
+
+/* Диалог создания и изменения панели. */
+dialog {
+   width: 420px;
+   max-width: 90vw;
+   border: 1px solid #bbb;
+   padding: 24px;
+   color: #222;
+   background: white;
+}
+
+dialog::backdrop {
+   background: #0003;
+}
+
+dialog h2 {
+   font-size: 17px;
+   margin-bottom: 20px;
+}
+
+.dialog-actions {
+   display: flex;
+   justify-content: flex-end;
+   gap: 8px;
+   margin-top: 22px;
+}
+
+/* Общее окно создания и наглядный редактор контура. */
+.element-dialog {
+   max-height: calc(100dvh - 48px);
+   overflow: auto;
+}
+
+.element-dialog.has-polygon {
+   width: 820px;
+   max-width: calc(100vw - 32px);
+}
+
+.shape-choice {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 20px;
+   border: 0;
+   padding: 0;
+   margin: 0 0 22px;
+}
+
+.shape-choice legend {
+   padding: 0;
+   margin-bottom: 12px;
+   font-size: 12px;
+}
+
+.shape-choice label {
+   display: inline-flex;
+   gap: 7px;
+   align-items: center;
+}
+
+.shape-choice input {
+   margin: 0;
+}
+
+.creation-layout.with-sketch {
+   display: grid;
+   grid-template-columns: minmax(230px, 1fr) minmax(300px, 1.3fr);
+   gap: 24px;
+}
+
+.creation-properties {
+   align-self: start;
+}
+
+.creation-contour {
+   min-width: 0;
+}
+
+.template-field {
+   margin-bottom: 10px;
+}
+
+.shape-preview {
+   display: block;
+   width: 100%;
+   height: 260px;
+   background: #fafafa;
+   border: 1px solid #ccc;
+   touch-action: none;
+   user-select: none;
+}
+
+.shape-preview:focus-visible {
+   outline: 2px solid #777;
+   outline-offset: 2px;
+}
+
+.vertex-point {
+   cursor: move;
+}
+
+.vertex-number {
+   font:
+      11px Arial,
+      sans-serif;
+   fill: #555;
+   pointer-events: none;
+}
+
+.sketch-actions {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 6px;
+   margin-top: 10px;
+}
+
+.sketch-actions button {
+   font-size: 12px;
+   padding: 6px 9px;
+}
+
+.sketch-hint {
+   color: #666;
+   font-size: 11px;
+   margin: 10px 0 14px;
+}
+
+.vertex-coordinates summary {
+   cursor: pointer;
+   font-size: 12px;
+}
+
+.vertex-coordinates fieldset {
+   border: 0;
+   padding: 0;
+   margin: 12px 0 0;
+   min-width: 0;
+}
+
+.vertex-coordinates table {
+   width: 100%;
+   border-collapse: collapse;
+   table-layout: fixed;
+   font-size: 12px;
+}
+
+.vertex-coordinates th {
+   text-align: left;
+   font-weight: normal;
+   padding: 4px;
+}
+
+.vertex-coordinates th:first-child {
+   width: 30px;
+}
+
+.vertex-coordinates td {
+   padding: 4px;
+   vertical-align: top;
+}
+
+.vertex-coordinates .property-field > span {
+   display: none;
+}
+
+@media (max-width: 760px) {
+   .creation-layout.with-sketch {
+      grid-template-columns: 1fr;
+   }
+}
+
+@media (max-width: 1100px) {
+   .editor {
+      grid-template-columns: 180px minmax(300px, 1fr) 232px;
+   }
+   .properties {
+      padding: 16px 12px;
+   }
+}
+
+@media (max-width: 800px) {
+   .editor {
+      grid-template-columns: 160px minmax(300px, 1fr) 232px;
+      margin: 8px;
+      height: calc(100dvh - 76px);
+   }
+}
