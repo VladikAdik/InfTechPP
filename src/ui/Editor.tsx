@@ -1,11 +1,17 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { resizeBoard, updateElement } from '../domain/operations';
 import { validateBoard } from '../domain/validation';
 import type { Board2D, ElementPatch, ElementDraft } from '../domain/types';
 import { editorReducer } from '../editor/reducer';
 import { createEditorState } from '../editor/state';
-import { getDisplayedDocument, getSelectedElement } from '../editor/selectors';
+import {
+   getDisplayedDocument,
+   getDocumentSnapshot,
+   getSelectedElement,
+} from '../editor/selectors';
+import { loadTextFile, saveTextFile } from '../io/textFile';
 import { Toolbar } from './Toolbar';
 import { ElementList } from './ElementList';
 import { Properties } from './Properties';
@@ -22,9 +28,20 @@ export function Editor() {
 
    const [dialog, setDialog] = useState<'new' | 'resize' | null>(null);
    const [creationOpen, setCreationOpen] = useState(false);
+   const [fileError, setFileError] = useState<string | null>(null);
+   const [loadingFile, setLoadingFile] = useState(false);
+   const fileInput = useRef<HTMLInputElement>(null);
+   const properties = useRef<HTMLElement>(null);
+   const latestState = useRef(state);
    const selected = getSelectedElement(state);
    const interacting = state.interaction.kind !== 'idle';
+   const commandsDisabled = interacting || loadingFile;
    const displayedDocument = getDisplayedDocument(state);
+
+   // После завершения ввода сохранение должно получить уже обновлённый документ.
+   useLayoutEffect(() => {
+      latestState.current = state;
+   }, [state]);
 
    useEffect(() => {
       function onKeyDown(event: KeyboardEvent) {
@@ -34,6 +51,7 @@ export function Editor() {
             event.key !== 'Delete' ||
             dialog ||
             creationOpen ||
+            loadingFile ||
             interacting ||
             state.selectedElementId === null
          ) {
@@ -56,7 +74,7 @@ export function Editor() {
       window.addEventListener('keydown', onKeyDown);
 
       return () => window.removeEventListener('keydown', onKeyDown);
-   }, [dialog, creationOpen, interacting, state.selectedElementId]);
+   }, [dialog, creationOpen, interacting, loadingFile, state.selectedElementId]);
 
    function addDetail(draft: ElementDraft): string | null {
       const result = createElement(state.nextElementId, state.document.board, draft);
@@ -74,20 +92,81 @@ export function Editor() {
    function finishFieldEditing(): boolean {
       const input = document.activeElement;
 
-      if (!(input instanceof HTMLInputElement)) {
-         return true;
+      if (input instanceof HTMLInputElement) {
+         // Принимаем ввод до начала жеста, сохранения или открытия файла.
+         flushSync(() => input.blur());
       }
 
-      // Перед жестом принимаем ввод и сразу проверяем обновлённый признак ошибки.
-      flushSync(() => input.blur());
+      const invalid = properties.current?.querySelector<HTMLInputElement>(
+         'input[aria-invalid="true"]',
+      );
 
-      if (input.getAttribute('aria-invalid') === 'true') {
-         input.focus();
+      if (invalid) {
+         invalid.focus();
 
          return false;
       }
 
       return true;
+   }
+
+   function saveFile() {
+      if (!finishFieldEditing()) {
+         return;
+      }
+
+      setFileError(null);
+
+      try {
+         const snapshot = getDocumentSnapshot(latestState.current);
+         saveTextFile(snapshot);
+      } catch {
+         setFileError('Не удалось сохранить файл');
+      }
+   }
+
+   function openFile() {
+      if (finishFieldEditing()) {
+         setFileError(null);
+         fileInput.current?.click();
+      }
+   }
+
+   async function readFile(event: ChangeEvent<HTMLInputElement>) {
+      const file = event.currentTarget.files?.[0];
+      // Позволяем повторно выбрать тот же файл, в том числе после ошибки.
+      event.currentTarget.value = '';
+
+      if (!file) {
+         return;
+      }
+
+      setFileError(null);
+      setLoadingFile(true);
+
+      try {
+         const result = await loadTextFile(file);
+
+         if (!result.ok) {
+            setFileError(result.error);
+            return;
+         }
+
+         const current = latestState.current;
+         const hasWork = current.revision > 0 || current.document.elements.length > 0;
+
+         if (
+            hasWork &&
+            !window.confirm('Заменить текущую компоновку данными из файла?')
+         ) {
+            return;
+         }
+
+         // Старые данные заменяются целиком только после успешной проверки файла.
+         dispatch({ type: 'documentReplaced', document: result.value });
+      } finally {
+         setLoadingFile(false);
+      }
    }
 
    function changeElement(patch: ElementPatch): string | null {
@@ -137,8 +216,19 @@ export function Editor() {
          <Toolbar
             board={state.document.board}
             onCreate={() => setDialog('new')}
+            onOpen={openFile}
+            onSave={saveFile}
             onResize={() => setDialog('resize')}
-            disabled={interacting}
+            disabled={commandsDisabled}
+         />
+
+         <input
+            ref={fileInput}
+            type="file"
+            accept=".txt,text/plain"
+            aria-label="Открыть текстовую компоновку"
+            hidden
+            onChange={readFile}
          />
 
          <main className="editor">
@@ -151,7 +241,7 @@ export function Editor() {
                      setCreationOpen(true);
                   }
                }}
-               disabled={interacting}
+               disabled={commandsDisabled}
             />
 
             <Workspace
@@ -159,8 +249,8 @@ export function Editor() {
                selectedId={state.selectedElementId}
                zoomFactor={state.zoomFactor}
                gridVisible={state.gridVisible}
-               interacting={interacting}
-               onBeforeStart={finishFieldEditing}
+               interacting={commandsDisabled}
+               onBeforeStart={() => !loadingFile && finishFieldEditing()}
                onStart={(sample) => dispatch({ type: 'pointerStarted', sample })}
                onMove={(sample) => dispatch({ type: 'pointerMoved', sample })}
                onFinish={(sample) => dispatch({ type: 'pointerFinished', sample })}
@@ -169,13 +259,13 @@ export function Editor() {
                onToggleGrid={() => dispatch({ type: 'gridToggled' })}
             />
 
-            <aside className="properties" aria-label="Свойства детали">
+            <aside ref={properties} className="properties" aria-label="Свойства детали">
                {selected ? (
                   <Properties
                      key={selected.id}
                      element={selected}
                      onChange={changeElement}
-                     disabled={interacting}
+                     disabled={commandsDisabled}
                      onDelete={() =>
                         dispatch({ type: 'elementRemoved', id: selected.id })
                      }
@@ -189,6 +279,11 @@ export function Editor() {
                {state.error && (
                   <p className="error" role="alert">
                      {state.error}
+                  </p>
+               )}
+               {fileError && (
+                  <p className="error" role="alert">
+                     {fileError}
                   </p>
                )}
             </aside>

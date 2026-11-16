@@ -12,7 +12,7 @@ export function getSelectedElement(state: EditorState) {
    );
 }
 
-// Будущий файловый модуль получает принятую модель, а не текущую картинку жеста.
+// Сохранение получает принятую модель, а не текущую картинку жеста.
 export function getDocumentSnapshot(state: EditorState) {
    return copyDocument(state.document);
 }

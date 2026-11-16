@@ -70,7 +70,7 @@ export function copyDocument(document: LayoutDocument): LayoutDocument {
    };
 }
 
-// Граница для будущего модуля файлов: принимает объект, не читает и не разбирает файлы.
+// Проверяет объект из файлового модуля; чтение и разбор текста находятся в io/.
 export function prepareDocument(input: unknown): Result<LayoutDocument> {
    if (!isRecord(input) || input.schemaVersion !== 1 || input.units !== 'mm') {
       return { ok: false, error: 'Неподдерживаемая версия или единицы компоновки' };
