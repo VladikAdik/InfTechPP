@@ -12,12 +12,14 @@ import {
    getSelectedElement,
 } from '../editor/selectors';
 import { loadBinaryFile, saveBinaryFile } from '../io/binaryFile';
+import { openFromDatabase, saveToDatabase } from '../io/database';
 import { loadTextFile, saveTextFile } from '../io/textFile';
 import { Toolbar } from './Toolbar';
 import { ElementList } from './ElementList';
 import { Properties } from './Properties';
 import { Workspace } from './Workspace';
 import { BoardDialog } from './dialogs/BoardDialog';
+import { DatabaseDialog } from './dialogs/DatabaseDialog';
 import { ElementDialog } from './dialogs/ElementDialog';
 import { createElement } from '../domain/defaults';
 
@@ -30,13 +32,15 @@ export function Editor() {
    const [dialog, setDialog] = useState<'new' | 'resize' | null>(null);
    const [creationOpen, setCreationOpen] = useState(false);
    const [fileError, setFileError] = useState<string | null>(null);
-   const [loadingFile, setLoadingFile] = useState(false);
+   const [databaseDialog, setDatabaseDialog] = useState<'save' | 'open' | null>(null);
+   const [databaseMessage, setDatabaseMessage] = useState<string | null>(null);
+   const [storageBusy, setStorageBusy] = useState(false);
    const fileInput = useRef<HTMLInputElement>(null);
    const properties = useRef<HTMLElement>(null);
    const latestState = useRef(state);
    const selected = getSelectedElement(state);
    const interacting = state.interaction.kind !== 'idle';
-   const commandsDisabled = interacting || loadingFile;
+   const commandsDisabled = interacting || storageBusy || databaseDialog !== null;
    const displayedDocument = getDisplayedDocument(state);
 
    // После завершения ввода сохранение должно получить уже обновлённый документ.
@@ -52,8 +56,7 @@ export function Editor() {
             event.key !== 'Delete' ||
             dialog ||
             creationOpen ||
-            loadingFile ||
-            interacting ||
+            commandsDisabled ||
             state.selectedElementId === null
          ) {
             return;
@@ -75,7 +78,7 @@ export function Editor() {
       window.addEventListener('keydown', onKeyDown);
 
       return () => window.removeEventListener('keydown', onKeyDown);
-   }, [dialog, creationOpen, interacting, loadingFile, state.selectedElementId]);
+   }, [dialog, creationOpen, commandsDisabled, state.selectedElementId]);
 
    function addDetail(draft: ElementDraft): string | null {
       const result = createElement(state.nextElementId, state.document.board, draft);
@@ -133,17 +136,29 @@ export function Editor() {
       }
    }
 
+   function replaceDocument(layout: LayoutDocument, source: 'файла' | 'базы'): boolean {
+      const current = latestState.current;
+      const hasWork = current.revision > 0 || current.document.elements.length > 0;
+
+      if (hasWork && !window.confirm(`Заменить текущую компоновку данными из ${source}?`)) {
+         return false;
+      }
+
+      dispatch({ type: 'documentReplaced', document: layout });
+      return true;
+   }
+
    async function readFile(event: ChangeEvent<HTMLInputElement>) {
       const file = event.currentTarget.files?.[0];
       // Позволяем повторно выбрать тот же файл, в том числе после ошибки.
       event.currentTarget.value = '';
 
-      if (!file) {
+      if (!file || commandsDisabled) {
          return;
       }
 
       setFileError(null);
-      setLoadingFile(true);
+      setStorageBusy(true);
 
       try {
          // Одна кнопка открытия для обоих форматов. Структуру проверяет сам разборщик.
@@ -157,21 +172,55 @@ export function Editor() {
             return;
          }
 
-         const current = latestState.current;
-         const hasWork = current.revision > 0 || current.document.elements.length > 0;
+         replaceDocument(result.value, 'файла');
+      } finally {
+         setStorageBusy(false);
+      }
+   }
 
+   function showDatabaseDialog(action: 'save' | 'open') {
+      if (commandsDisabled || !finishFieldEditing()) {
+         return;
+      }
+
+      setFileError(null);
+      setDatabaseMessage(null);
+      setDatabaseDialog(action);
+   }
+
+   async function submitDatabaseName(name: string): Promise<string | null> {
+      if (databaseDialog === 'save') {
+         const snapshot = getDocumentSnapshot(latestState.current);
+         let result = await saveToDatabase(name, snapshot);
+
+         // Сервер защищает существующую запись, пока пользователь не подтвердит замену.
          if (
-            hasWork &&
-            !window.confirm('Заменить текущую компоновку данными из файла?')
+            !result.ok &&
+            result.status === 409 &&
+            window.confirm(`Заменить «${name}» в базе?`)
          ) {
-            return;
+            result = await saveToDatabase(name, snapshot, true);
          }
 
-         // Старые данные заменяются целиком только после успешной проверки файла.
-         dispatch({ type: 'documentReplaced', document: result.value });
-      } finally {
-         setLoadingFile(false);
+         if (!result.ok) {
+            return result.error;
+         }
+
+         setDatabaseMessage(`Компоновка «${name}» сохранена в базе`);
+         return null;
       }
+
+      const result = await openFromDatabase(name);
+
+      if (!result.ok) {
+         return result.error;
+      }
+
+      if (replaceDocument(result.value, 'базы')) {
+         setDatabaseMessage(`Компоновка «${name}» открыта из базы`);
+      }
+
+      return null;
    }
 
    function changeElement(patch: ElementPatch): string | null {
@@ -224,6 +273,8 @@ export function Editor() {
             onOpen={openFile}
             onSave={() => saveFile(saveTextFile)}
             onSaveBinary={() => saveFile(saveBinaryFile)}
+            onOpenDatabase={() => showDatabaseDialog('open')}
+            onSaveDatabase={() => showDatabaseDialog('save')}
             onResize={() => setDialog('resize')}
             disabled={commandsDisabled}
          />
@@ -261,7 +312,7 @@ export function Editor() {
                zoomFactor={state.zoomFactor}
                gridVisible={state.gridVisible}
                interacting={commandsDisabled}
-               onBeforeStart={() => !loadingFile && finishFieldEditing()}
+               onBeforeStart={() => !commandsDisabled && finishFieldEditing()}
                onStart={(sample) => dispatch({ type: 'pointerStarted', sample })}
                onMove={(sample) => dispatch({ type: 'pointerMoved', sample })}
                onFinish={(sample) => dispatch({ type: 'pointerFinished', sample })}
@@ -297,6 +348,11 @@ export function Editor() {
                      {fileError}
                   </p>
                )}
+               {databaseMessage && (
+                  <p className="storage-status" role="status">
+                     {databaseMessage}
+                  </p>
+               )}
             </aside>
          </main>
 
@@ -314,6 +370,13 @@ export function Editor() {
                defaultName={`Деталь ${state.nextElementId}`}
                onSubmit={addDetail}
                onClose={() => setCreationOpen(false)}
+            />
+         )}
+         {databaseDialog && (
+            <DatabaseDialog
+               mode={databaseDialog}
+               onSubmit={submitDatabaseName}
+               onClose={() => setDatabaseDialog(null)}
             />
          )}
       </>

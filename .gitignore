@@ -3,6 +3,9 @@ dist/
 .npm-cache/
 .qa/
 coverage/
+.venv/
+__pycache__/
+/backend/data/
 *.local
 *.log
 .DS_Store

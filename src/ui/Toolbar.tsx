@@ -6,6 +6,8 @@ type Props = {
    onOpen: () => void;
    onSave: () => void;
    onSaveBinary: () => void;
+   onOpenDatabase: () => void;
+   onSaveDatabase: () => void;
    onResize: () => void;
    disabled?: boolean;
 };
@@ -16,6 +18,8 @@ export function Toolbar({
    onOpen,
    onSave,
    onSaveBinary,
+   onOpenDatabase,
+   onSaveDatabase,
    onResize,
    disabled = false,
 }: Props) {
@@ -32,6 +36,12 @@ export function Toolbar({
          </button>
          <button onClick={onSaveBinary} disabled={disabled}>
             Сохранить .bin
+         </button>
+         <button onClick={onOpenDatabase} disabled={disabled}>
+            Открыть из базы
+         </button>
+         <button onClick={onSaveDatabase} disabled={disabled}>
+            Сохранить в базу
          </button>
          <button className="board-settings" onClick={onResize} disabled={disabled}>
             Панель {board.width.toLocaleString('ru-RU')} ×{' '}
