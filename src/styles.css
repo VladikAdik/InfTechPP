@@ -125,6 +125,16 @@ h2 {
    margin-bottom: 14px;
 }
 
+.arrange-form {
+   display: grid;
+   gap: 6px;
+   margin-bottom: 14px;
+}
+
+.arrange-form button {
+   padding-inline: 6px;
+}
+
 .elements {
    display: flex;
    flex-direction: column;

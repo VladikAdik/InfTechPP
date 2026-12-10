@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { resizeBoard, updateElement } from '../domain/operations';
 import { validateBoard } from '../domain/validation';
-import type { Board2D, ElementPatch, ElementDraft } from '../domain/types';
+import type { Board2D, ElementPatch, ElementDraft, LayoutDocument } from '../domain/types';
 import { editorReducer } from '../editor/reducer';
 import { createEditorState } from '../editor/state';
 import {
@@ -11,6 +11,7 @@ import {
    getDocumentSnapshot,
    getSelectedElement,
 } from '../editor/selectors';
+import { loadBinaryFile, saveBinaryFile } from '../io/binaryFile';
 import { loadTextFile, saveTextFile } from '../io/textFile';
 import { Toolbar } from './Toolbar';
 import { ElementList } from './ElementList';
@@ -110,7 +111,7 @@ export function Editor() {
       return true;
    }
 
-   function saveFile() {
+   function saveFile(save: (layout: LayoutDocument) => void) {
       if (!finishFieldEditing()) {
          return;
       }
@@ -119,7 +120,7 @@ export function Editor() {
 
       try {
          const snapshot = getDocumentSnapshot(latestState.current);
-         saveTextFile(snapshot);
+         save(snapshot);
       } catch {
          setFileError('Не удалось сохранить файл');
       }
@@ -145,7 +146,11 @@ export function Editor() {
       setLoadingFile(true);
 
       try {
-         const result = await loadTextFile(file);
+         // Одна кнопка открытия для обоих форматов. Структуру проверяет сам разборщик.
+         const load = file.name.toLowerCase().endsWith('.bin')
+            ? loadBinaryFile
+            : loadTextFile;
+         const result = await load(file);
 
          if (!result.ok) {
             setFileError(result.error);
@@ -217,7 +222,8 @@ export function Editor() {
             board={state.document.board}
             onCreate={() => setDialog('new')}
             onOpen={openFile}
-            onSave={saveFile}
+            onSave={() => saveFile(saveTextFile)}
+            onSaveBinary={() => saveFile(saveBinaryFile)}
             onResize={() => setDialog('resize')}
             disabled={commandsDisabled}
          />
@@ -225,8 +231,8 @@ export function Editor() {
          <input
             ref={fileInput}
             type="file"
-            accept=".txt,text/plain"
-            aria-label="Открыть текстовую компоновку"
+            accept=".txt,.bin,text/plain"
+            aria-label="Открыть файл компоновки"
             hidden
             onChange={readFile}
          />
@@ -239,6 +245,11 @@ export function Editor() {
                onAdd={() => {
                   if (finishFieldEditing()) {
                      setCreationOpen(true);
+                  }
+               }}
+               onArrange={(gap) => {
+                  if (finishFieldEditing()) {
+                     dispatch({ type: 'layoutArranged', gap });
                   }
                }}
                disabled={commandsDisabled}

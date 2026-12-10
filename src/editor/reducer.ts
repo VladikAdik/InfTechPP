@@ -1,3 +1,4 @@
+import { arrangeInRows } from '../domain/arrangement';
 import { createEmptyDocument, createElement, createRectangle } from '../domain/defaults';
 import { prepareDocument } from '../domain/document';
 import {
@@ -24,6 +25,7 @@ export type EditorAction =
    | { type: 'elementAdded'; draft?: ElementDraft }
    | { type: 'elementUpdated'; id: number; patch: ElementPatch }
    | { type: 'elementRemoved'; id: number }
+   | { type: 'layoutArranged'; gap: number }
    | { type: 'boardResized'; board: Board2D }
    | { type: 'documentCreated'; board: Board2D }
    | { type: 'documentReplaced'; document: unknown }
@@ -165,6 +167,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
             selectedElementId: removedSelection ? null : state.selectedElementId,
          };
       }
+
+      case 'layoutArranged':
+         return commitDocument(state, arrangeInRows(state.document, action.gap));
 
       case 'boardResized': {
          const result = resizeBoard(state.document, action.board);

@@ -5,6 +5,7 @@ type Props = {
    onCreate: () => void;
    onOpen: () => void;
    onSave: () => void;
+   onSaveBinary: () => void;
    onResize: () => void;
    disabled?: boolean;
 };
@@ -14,6 +15,7 @@ export function Toolbar({
    onCreate,
    onOpen,
    onSave,
+   onSaveBinary,
    onResize,
    disabled = false,
 }: Props) {
@@ -27,6 +29,9 @@ export function Toolbar({
          </button>
          <button onClick={onSave} disabled={disabled}>
             Сохранить
+         </button>
+         <button onClick={onSaveBinary} disabled={disabled}>
+            Сохранить .bin
          </button>
          <button className="board-settings" onClick={onResize} disabled={disabled}>
             Панель {board.width.toLocaleString('ru-RU')} ×{' '}

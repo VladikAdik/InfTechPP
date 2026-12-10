@@ -1,11 +1,16 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import type { Element2D } from '../domain/types';
+import { parseDecimal } from '../editor/input';
 import { getShapeSize } from '../geometry/shapes';
+import { NumericInput } from './NumericInput';
 
 type Props = {
    elements: readonly Element2D[];
    selectedId: number | null;
    onSelect: (id: number) => void;
    onAdd: () => void;
+   onArrange: (gap: number) => void;
    disabled?: boolean;
 };
 
@@ -14,8 +19,35 @@ export function ElementList({
    selectedId,
    onSelect,
    onAdd,
+   onArrange,
    disabled = false,
 }: Props) {
+   const [gap, setGap] = useState('10');
+   const [invalidGap, setInvalidGap] = useState(false);
+
+   function changeGap(value: string) {
+      setGap(value);
+      setInvalidGap(false);
+   }
+
+   function arrange(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault();
+
+      if (disabled || elements.length === 0) {
+         return;
+      }
+
+      const result = parseDecimal(gap);
+
+      if (!result.ok || result.value < 0) {
+         setInvalidGap(true);
+
+         return;
+      }
+
+      onArrange(result.value);
+   }
+
    return (
       <aside className="element-list" aria-label="Список деталей">
          <h2>
@@ -24,6 +56,27 @@ export function ElementList({
          <button className="add-element" onClick={onAdd} disabled={disabled}>
             Добавить деталь
          </button>
+         <form className="arrange-form" onSubmit={arrange}>
+            <label className="property-field">
+               <span>Минимальный зазор, мм</span>
+               <NumericInput
+                  value={gap}
+                  onChange={(event) => changeGap(event.target.value)}
+                  onWheelValue={changeGap}
+                  disabled={disabled}
+                  aria-invalid={invalidGap}
+                  aria-describedby={invalidGap ? 'arrange-gap-error' : undefined}
+               />
+            </label>
+            {invalidGap && (
+               <p className="error" role="alert" id="arrange-gap-error">
+                  Введите зазор в миллиметрах, 0 или больше.
+               </p>
+            )}
+            <button type="submit" disabled={disabled || elements.length === 0}>
+               Расставить автоматически
+            </button>
+         </form>
          <div className="elements">
             {elements.map((element) => {
                const size = getShapeSize(element.shape);

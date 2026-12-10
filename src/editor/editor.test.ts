@@ -89,6 +89,24 @@ describe('Состояние редактора', () => {
       expect(repeated.document).toBe(changed.document);
    });
 
+   it('применяет всю расстановку одной ревизией или сохраняет исходные позиции', () => {
+      const initial = createEditorState(createTestDocument());
+      const selected = editorReducer(initial, { type: 'elementSelected', id: 2 });
+      const rejected = editorReducer(selected, { type: 'layoutArranged', gap: 1000 });
+      const arranged = editorReducer(rejected, { type: 'layoutArranged', gap: 10 });
+      const repeated = editorReducer(arranged, { type: 'layoutArranged', gap: 10 });
+
+      expect(rejected.error).toContain('Детали не помещаются');
+      expect(rejected.document).toBe(initial.document);
+      expect(rejected.revision).toBe(0);
+      expect(arranged.document).not.toBe(initial.document);
+      expect(arranged.revision).toBe(1);
+      expect(arranged.selectedElementId).toBe(2);
+      expect(arranged.error).toBeNull();
+      expect(repeated.document).toBe(arranged.document);
+      expect(repeated.revision).toBe(1);
+   });
+
    it('не переиспользует ID после удаления в текущем сеансе', () => {
       let state = createEditorState(createTestDocument());
       state = editorReducer(state, { type: 'elementAdded' });
